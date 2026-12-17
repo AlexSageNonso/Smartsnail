@@ -2,13 +2,13 @@ import { getReferrals, getReferrer, saveReferral } from '@/lib/storage';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
-  const { userId, referrerId } = await request.json();
+  const { userId, referralId } = await request.json();
   
-  if (!userId || !referrerId) {
-    return NextResponse.json({ error: 'Missing userId or referrerId' }, { status: 400 });
+  if (!userId || !referralId) {
+    return NextResponse.json({ error: 'Missing userId or referralId' }, { status: 400 });
   }
 
-  saveReferral(userId, referrerId);
+  saveReferral(userId, referralId);
   return NextResponse.json({ success: true });
 }
 

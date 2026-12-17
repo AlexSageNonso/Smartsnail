@@ -22,7 +22,7 @@ const ReferralSystem: React.FC<ReferralSystemProps> = ({ initData, userId, start
           const response = await fetch('/api/referrals', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId, referrerId: startParam }),
+            body: JSON.stringify({ userId, referralId: startParam }),
           });
           if (!response.ok) throw new Error('Failed to save referral');
         } catch (error) {

@@ -185,6 +185,17 @@ h1 {
   cursor: pointer;
 }
 
+.info-popup {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background-color: #fff;
+  border: 1px solid #ddd;
+  padding: 10px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  z-index: 1000;
+}
+
 
 /* .info-popup {
   position: absolute;

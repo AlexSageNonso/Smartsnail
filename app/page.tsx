@@ -25,35 +25,25 @@ export default function Home() {
     const [isClicking, setIsClicking] = useState(false);
     const [showWelcomePopup, setShowWelcomePopup] = useState(false);
   
-    const handleIncreasePoints = async (e: React.MouseEvent) => {
-      const { clientX, clientY } = e;
-      const id = Date.now();
-  
-      setClicks((prevClicks) => [
-        ...prevClicks,
-        { id, x: clientX, y: clientY }
-      ]);
-  
-      if (!user || energy <= 0) return;
-  
+    const handleIncreasePoints = async () => {
       try {
         const res = await fetch('/api/increase-points', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ telegramId: user.telegramId }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ telegramId: user.telegramId, tappingRate: user.tappingRate, }),
         });
-  
+    
         const data = await res.json();
+    
         if (data.success) {
           setUser({ ...user, points: data.points });
-          setNotification('Points increased successfully!');
+          setNotification(`Points increased by ${data.tappingRate} per click!`);
           setTimeout(() => setNotification(''), 3000);
         } else {
           setError('Failed to increase points');
         }
       } catch (err) {
+        console.error('Error:', err);
         setError('An error occurred while increasing points');
       }
   
@@ -318,7 +308,7 @@ export default function Home() {
           
           {/* New section for smartsnail with icons */}
         <div className="flex items-center justify-between w-full px-4 mb-4">
-          <span className="text-2xl font-semibold">Smartsnail</span>
+          <span className="text-2xl font-semibold">SmartSnail</span>
 
           <div className="flex space-x-4">
             <Link href="/Leaderboard"><img src="/images/info/output-onlinepngtools (4).png" width={24} height={24} alt="Leaderboard" /></Link>
@@ -375,7 +365,7 @@ className="glowing hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-
             <div className="w-full bg-[#fad258] py-4 rounded-2xl flex justify-around">
               <button className="flex flex-col items-center gap-1">
                 <Link href="/referralsystem">
-                <img src="/images/SNAIL 2.png" width={30} height={30} alt="Frens" />
+                <img src="/images/SNAILNEW.png" width={30} height={30} alt="Frens" />
                 
                 <span>Frens</span>
                 </Link>
@@ -423,7 +413,7 @@ className="glowing hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-
               }}
               onAnimationEnd={() => handleAnimationEnd(click.id)}
             >
-              +12
+              +1
             </div>
           ))}
         </div>

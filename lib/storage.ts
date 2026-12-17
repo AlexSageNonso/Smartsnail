@@ -8,12 +8,12 @@ interface ReferralData {
     referredBy: {}
   };
   
-  export function saveReferral(userId: string, referrerId: string) {
-    if (!storage.referrals[referrerId]) {
-      storage.referrals[referrerId] = [];
+  export function saveReferral(userId: string, referralId: string) {
+    if (!storage.referrals[referralId]) {
+      storage.referrals[referralId] = [];
     }
-    storage.referrals[referrerId].push(userId);
-    storage.referredBy[userId] = referrerId;
+    storage.referrals[referralId].push(userId);
+    storage.referredBy[userId] = referralId;
   }
   
   export function getReferrals(userId: string): string[] {

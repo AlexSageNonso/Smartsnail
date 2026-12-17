@@ -4,16 +4,73 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["createMany"]
 }
 
 model User {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  telegramId Int     @unique
+  id         String   @id @default(cuid()) @db.ObjectId @map("_id")
+  telegramId String   @unique
   username   String?
   firstName  String?
   lastName   String?
-  points     Int     @default(0)
+  email      String?  @unique
+  points     Int      @default(0)
+  tappingRate Int      @default(1)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+  
+
+  // Relations
+  purchases  Purchase[]
+}
+
+model GeneratedCode {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  code         String   @unique
+  batchId      String   // Used for bulk generation tracking
+  isRedeemed   Boolean  @default(false)
+  redeemedAt   DateTime?
+  redeemedBy   String?  @db.ObjectId // User who redeemed this code
+  assignedTo   String?  @db.ObjectId // The user to whom this code was assigned
+
+  // Nullable because codes are generated first and linked later
+  bookId       String?  @db.ObjectId
+  purchaseId   String?  @db.ObjectId
+  createdAt    DateTime @default(now())
+
+  // Relations
+  book         Book?    @relation(fields: [bookId], references: [id])
+  purchase     Purchase? @relation(fields: [purchaseId], references: [id])
+}
+
+model Book {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  title        String
+  description  String
+  priceTon     Float
+  priceCard    Float
+  coinsReward  Int      // Coins rewarded for this book
+  tappingRate  Int
+  stockLimit   Int      // Maximum stock for the book
+  createdAt    DateTime @default(now())
+
+  // Relations
+  generatedCodes GeneratedCode[] // Reverse relation to GeneratedCode
+  purchases    Purchase[]        // Reverse relation to Purchase
+}
+
+model Purchase {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String   @db.ObjectId // Foreign key to User
+  bookId       String   @db.ObjectId // Foreign key to Book
+  paymentType  String   // Ton or Card
+  amountPaid   Float
+  booksBought  Int      // Number of books purchased in this transaction
+  createdAt    DateTime @default(now())
+
+  // Relations
+  user         User     @relation(fields: [userId], references: [id])
+  book         Book     @relation(fields: [bookId], references: [id])
+  codes        GeneratedCode[] // Codes associated with this purchase
 }

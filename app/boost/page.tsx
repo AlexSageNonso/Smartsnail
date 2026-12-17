@@ -1,102 +1,239 @@
 "use client";
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import crypto from "crypto";
+import axios from "axios";
+import Loader from "../../Loader";
+import "./BoostPage.css";
 
-import React, { useState, useEffect } from 'react';
-import './BoostPage.css';
-import Link from 'next/link';
+interface StockLimit {
+  fxckedUpBagsLimit: number;
+  humanRelationsLimit: number;
+}
 
 const BoostPage: React.FC = () => {
-  const [fuckedUpBagsQty, setFuckedUpBagsQty] = useState(0);
-  const [humanNatureQty, setHumanNatureQty] = useState(0);
-  const [email, setEmail] = useState('');
+  const [fxckedUpBagsQty, setFxckedUpBagsQty] = useState(0);
+  const [humanRelationsQty, setHumanRelationsQty] = useState(0);
+  const [email, setEmail] = useState("");
+  const [uniqueCode, setUniqueCode] = useState("");
+  const [referralId, setreferralId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [telegramId, setTelegramId] = useState<string | null>(null);
+  const [stockLimit, setStockLimit] = useState<StockLimit>({
+    fxckedUpBagsLimit: 10000,
+    humanRelationsLimit: 20000,
+  });
   const [showFuckedUpInfo, setShowFuckedUpInfo] = useState(false);
-  const [showHumanNatureInfo, setShowHumanNatureInfo] = useState(false);
+  const [showHumanRelationsInfo, setShowHumanRelationsInfo] = useState(false);
 
-  const totalBooks = fuckedUpBagsQty + humanNatureQty;
-  const totalTappingRate = fuckedUpBagsQty * 5 + humanNatureQty * 2;
-  const totalCoins = fuckedUpBagsQty * 100000 + humanNatureQty * 70000;
-  const totalTon = totalBooks * 1; // Assuming 1 ton per book
-
-  const handlePurchase = (paymentMethod: string) => {
-    console.log(`Purchasing with ${paymentMethod}`);
-    console.log(`Email: ${email}, Unique Codes for ${totalBooks} books`);
-  };
-
-  // countdown section 
-
-  const [fuckedUpBagsAvailable, setFuckedUpBagsAvailable] = useState(5000);
-  const [humanNatureAvailable, setHumanNatureAvailable] = useState(7000);
+  const totalBooks = fxckedUpBagsQty + humanRelationsQty;
+  const totalTappingRate = fxckedUpBagsQty * 5 + humanRelationsQty * 2;
+  const totalCoins = fxckedUpBagsQty * 100000 + humanRelationsQty * 70000;
+  const totalTon = totalBooks * 1;
+  const [referralLink, setReferralLink] = useState<string>('');
 
   useEffect(() => {
-    const fetchSoldCount = () => {
-      const fuckedUpBagsSold = 1500;
-      const humanNatureSold = 2000;
+    // Fetch initial stock data
+    const fetchStockData = async () => {
+      try {
+        const response = await axios.get("/api/stock");
+        const data = response.data;
 
-      setFuckedUpBagsAvailable(5000 - fuckedUpBagsSold);
-      setHumanNatureAvailable(7000 - humanNatureSold);
+        setStockLimit({
+          fxckedUpBagsLimit: data.fxckedUpBagsLimit || 10000,
+          humanRelationsLimit: data.humanRelationsLimit || 20000,
+        });
+      } catch (error) {
+        console.error("Error fetching stock data:", error);
+      }
     };
 
-    fetchSoldCount();
+    fetchStockData();
+
+    // Fetch Telegram user details (if available)
+    const telegramUser = Telegram.WebApp.initDataUnsafe?.user;
+    if (telegramUser) {
+      setTelegramId(telegramUser.id.toString());
+    }
   }, []);
+
+  const handlePurchase = async (paymentMethod: string) => {
+    if (!email) {
+      alert("Please enter your email to proceed with the purchase.");
+      return;
+    }
+    if (totalBooks === 0) {
+      alert("Please select at least one book to purchase.");
+      return;
+    }
+    if (
+      fxckedUpBagsQty > stockLimit.fxckedUpBagsLimit ||
+      humanRelationsQty > stockLimit.humanRelationsLimit
+    ) {
+      alert("Not enough stock available.");
+      return;
+    }
+
+    setLoading(true);
+    const payload = {
+      email,
+      paymentMethod,
+      fxckedUpBagsQty,
+      humanRelationsQty,
+      telegramId,
+      totalTappingRate,
+      totalCoins,
+    };
+
+  
+    try {
+      const response = await axios.post("/api/purchase", payload);
+
+      if (response.status === 200) {
+        alert("Purchase successful! Check your email for details.");
+        setFxckedUpBagsQty(0);
+        setHumanRelationsQty(0);
+        setMessage(response.data.message);
+
+        // Refresh stock limits after purchase
+        const stockResponse = await axios.get("/api/stock");
+        const stockData = stockResponse.data;
+        setStockLimit({
+          fxckedUpBagsLimit: stockData.fxckedUpBagsLimit,
+          humanRelationsLimit: stockData.humanRelationsLimit,
+        });
+      } else {
+        alert(response.data.error || "An error occurred during the purchase.");
+      }
+    } catch (error) {
+      console.error("Purchase failed:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCodeRedemption = async () => {
+    if (!uniqueCode || !email || !referralLink) {
+      alert("Please enter all required fields: Unique Code, Email, and Referral Link.");
+      return;
+    }
+  
+    try {
+      const userId = telegram.initDataUnsafe?.user?.id; // Retrieve Telegram ID
+      if (!userId) {
+        setMessage("Unable to retrieve your Telegram ID. Please try again.");
+        return;
+      }
+  
+      // Extract the referral user ID from the referral link
+      const referralId = extractUserIdFromReferralLink(referralLink);
+      if (!referralId) {
+        setMessage("Invalid referral link.");
+        return;
+      }
+  
+      const response = await axios.post("/api/redeemCode", {
+        userId,
+        email,
+        uniqueCode,
+        referralId, // Extracted referral ID from the link
+      });
+  
+      if (response.status === 200) {
+        setMessage("Code redeemed successfully! You have earned 100,000 Shells!");
+      } else {
+        setMessage(response.data.error || "An error occurred. Please try again.");
+      }
+    } catch (error) {
+      console.error("Error during code redemption:", error);
+      setMessage("An error occurred. Please try again.");
+    }
+  };
+  
+  const extractUserIdFromReferralLink = (link: string): string | null => {
+    try {
+      const url = new URL(link);  // This helps parse the referral URL
+      const startParam = url.searchParams.get("startapp");
+      return startParam; // Return the user ID or null if not found
+    } catch (error) {
+      console.error("Invalid referral link format", error);
+      return null;
+    }
+  };
+  
+  
 
   return (
     <div className="boost-page">
-      <Link href="/"><img  src="/images/info/output-onlinepngtools (6).png" width={24} height={24} alt="back" /></Link>
-
-      <h1>Boost Your Tapping Power!</h1>
-      <p>Choose a book to enhance your tapping rate and earn more coins!</p>
+      {loading && <Loader />}
+      <Link href="/">
+        <img
+          src="/images/info/output-onlinepngtools (6).png"
+          width={24}
+          height={24}
+          alt="back"
+        />
+      </Link>
+      <h1>Ahh.. I see you want some boost!</h1>
+      <p>Easy peasy! Buy a book in our marketplace for a boost!</p>
 
       <div className="books-container">
-        {/* Book Card 1 */}
+        {/* Fxcked Up Bags */}
         <div className="book-card">
           <div className="book-header">
-            <img  src="/images/fuckedup.jpg" width={24} height={24} alt="fuckedup" />
-            <h2 className='fontss'>Fxckedupbags (Undo Yourself)</h2>
-          
-            <span className="info-icon" onClick={() => setShowFuckedUpInfo(!showFuckedUpInfo)}>ℹ️</span>
+            <img src="/images/fuckedup.jpg" alt="fuckedup" />
+            <h2>FxckedUpBags</h2>
+            <span
+              className="info-icon"
+              onClick={() => setShowFuckedUpInfo(!showFuckedUpInfo)}
+            >
+              ℹ️
+            </span>
             {showFuckedUpInfo && (
               <div className="info-popup">
                 <button onClick={() => setShowFuckedUpInfo(false)}>X</button>
-                <p>FxckedUpBags by AlexanderTheSage explores personal transformation and self-discipline, focusing on how mindset and choices shape success. It challenges readers to confront ways they may be sabotaging their goals or "messing up their bags" by missing opportunities or wealth. Through practical strategies, the book emphasizes shifting language from "I will" to "I am going to," helping readers take control and align actions with long-term goals. It also critiques hustle culture and encourages a balanced approach to ambition, empowering readers to unlock their true potential.</p>
+                <p>FxckedUpBags by <b>AlexanderTheSage</b> explores personal transformation and self-discipline, focusing on how mindset and choices shape success. It challenges readers to confront ways they may be sabotaging their goals or "messing up their bags" by missing opportunities or wealth. Through practical strategies, the book emphasizes shifting language from "I will" to "I am going to," helping readers take control and align actions with long-term goals. It also critiques hustle culture and encourages a balanced approach to ambition, empowering readers to unlock their true potential.</p>
               </div>
             )}
           </div>
-          <p className='pp'>+5 tapping rate. </p>
-          <p className='pp'>+100,000 Shells per copy</p>
+          <p>+5 Tapping Rate</p>
+          <p>+100,000 Shells per Copy</p>
           <input
             type="number"
-            value={fuckedUpBagsQty === 0 ? '' : fuckedUpBagsQty}
-            placeholder="0" // Display "0" as a placeholder
-            onChange={(e) => setFuckedUpBagsQty(Number(e.target.value))}
+            value={fxckedUpBagsQty || ""}
+            onChange={(e) => setFxckedUpBagsQty(Number(e.target.value))}
+            placeholder={`Available: ${stockLimit.fxckedUpBagsLimit}`}
           />
-          <span className="counter-text">{`${5000 - fuckedUpBagsAvailable}/5000 sold`}</span>
+          <span className="counter-text">{`${stockLimit.fxckedUpBagsUsed}/${stockLimit.fxckedUpBags} sold`}</span>
         </div>
-
-        {/* Book Card 2 */}
+        {/* Human Relations */}
         <div className="book-card">
-          <div className="book-header">
-            <img  src="/images/human.jpg" width={24} height={24} alt="human" />
-            <h2 className='fontss'>Human Relations <span className='spann'>(Human Relations)</span></h2>
-
-            <span className="info-icon" onClick={() => setShowHumanNatureInfo(!showHumanNatureInfo)}>ℹ️</span>
-            {showHumanNatureInfo && (
-              <div className="info-popup">
-                <button onClick={() => setShowHumanNatureInfo(false)}>X</button>
-                <p>The book Human Relations by Kennedy E. O. wass inspired by the need to properly educate individuals about the nature of life and its existence using the principles of human relations. The book which is in fourteen chapters discusses in detail the process of human relations as a tool for a better life and the best tool to deal with all individuals you meet in life, while using the principles of human relations as basis for achieving greatness. It also explores many solutions to the challenges we face as humans in making ourselves sociable and accepted.</p>
-              </div>
-            )}
-          </div>
-          <p className='pp'>+2 tapping rate.</p>
-          <p className='pp'>+70,000 Shells per copy</p>
-          <input type="number" 
-          placeholder="0" // Display "0" as a placeholder 
-          value={humanNatureQty === 0 ? '' : humanNatureQty} // If 0, show empty input 
-          onChange={(e) => setHumanNatureQty(Number(e.target.value))} 
-          />
-          <span className="counter-text">{`${7000 - humanNatureAvailable}/7000 sold`}</span>
+          <h2>Human Relations</h2>
+          <span
+            className="info-icon"
+            onClick={() => setShowHumanRelationsInfo(!showHumanRelationsInfo)}
+          >
+            ℹ️
+          </span>
+          {showHumanRelationsInfo && (
+            <div className="info-popup">
+              <button onClick={() => setShowHumanRelationsInfo(false)}>X</button>
+              <p>The book Human Relations by <b>Kennedy E. O.</b> was inspired by the need to properly educate individuals about the nature of life and its existence using the principles of human relations. The book which is in fourteen chapters discusses in detail the process of human relations as a tool for a better life and the best tool to deal with all individuals you meet in life, while using the principles of human relations as basis for achieving greatness. It also explores many solutions to the challenges we face as humans in making ourselves sociable and accepted</p>
+            </div>
+          )}
+          <p>+2 Tapping Rate</p>
+          <p>+70,000 Shells per Copy</p>
+          <input
+            type="number"
+            value={humanRelationsQty || ""}
+            onChange={(e) => setHumanRelationsQty(Number(e.target.value))}
+            placeholder={`Available: ${stockLimit.humanRelationsLimit}`}
+          /> <span className="counter-text">{`${stockLimit.humanRelationsUsed}/${stockLimit.humanRelations} sold`}</span>
         </div>
       </div>
 
-      {/* Summary and Email */}
+      {/* Summary */}
       <div className="summary-container">
         <p>Total Tapping Rate: {totalTappingRate}</p>
         <p>Total Coins: {totalCoins}</p>
@@ -107,31 +244,34 @@ const BoostPage: React.FC = () => {
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Enter your email"
         />
-        
       </div>
 
-      {/* Payment Options */}
+      {/* Payment Buttons */}
       <div className="payment-buttons">
-        <button onClick={() => handlePurchase('Ton')}>Pay with Ton</button>
-        <button onClick={() => handlePurchase('Card')}>Pay with Card</button>
+        <button onClick={() => handlePurchase("Ton")}>Pay with Ton</button>
+        <button onClick={() => handlePurchase("Card")}>Pay with Card</button>
       </div>
-      <br />
-      <div className="or-divider">OR</div>
 
-        {/* Unique Code Entry Section */}
-        <div className="code-section">
-        <h3 className="tests">Redeem with Unique Code</h3>
-        <input type="text" placeholder="Unique Code" />
-        <input type="text" placeholder="Referral ID" />
+      {/* Code Redemption */}
+      <div className="code-section">
+        <h3>Redeem with Unique Code</h3>
         <input
-          type="email"
-          placeholder="Enter your email"
+          type="text"
+          value={uniqueCode}
+          onChange={(e) => setUniqueCode(e.target.value)}
+          placeholder="Unique Code"
         />
+        <input
+  type="text"
+  value={referralLink}
+  onChange={(e) => setReferralLink(e.target.value)}
+  placeholder="Enter Referral Link"
+/>
 
+        <button onClick={handleCodeRedemption}>Redeem</button>
       </div>
-      <div className="payment-buttons">
-        <button>Submit</button>
-      </div>
+
+      {message && <p className="message">{message}</p>}
     </div>
   );
 };
